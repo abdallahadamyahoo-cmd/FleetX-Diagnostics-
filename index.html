@@ -515,6 +515,9 @@
   </div>
 
   <script>
+    const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+    const CHAR_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+
     const DTC_DB = {
       P0300: { desc: "احتراق غير منتظم في عدة أسطوانات (Random/Multiple Cylinder Misfire)", severity: "danger" },
       P0420: { desc: "كفاءة علبة البيئة أقل من الحد الطبيعي (Catalyst System Efficiency Below Threshold)", severity: "warning" },
@@ -561,7 +564,6 @@
       document.getElementById("valTemp").textContent = Math.round(temp);
       document.getElementById("valVolt").textContent = volt.toFixed(1);
 
-      // Bars
       const barRpm = document.getElementById("barRpm");
       barRpm.style.width = `${Math.min(100, (rpm / 7000) * 100)}%`;
       barRpm.style.backgroundColor = rpm > 5500 ? "var(--danger)" : rpm > 4000 ? "var(--warning)" : "var(--accent)";
@@ -576,12 +578,10 @@
       barVolt.style.width = `${Math.min(100, (volt / 16) * 100)}%`;
       barVolt.style.backgroundColor = volt < 12.0 || volt > 14.9 ? "var(--warning)" : "var(--success)";
 
-      // Chart
       rpmHistory.push(rpm);
       if (rpmHistory.length > 40) rpmHistory.shift();
       drawChart();
 
-      // DTCs
       if (Array.isArray(data.dtcs)) {
         activeDTCs = data.dtcs;
         renderDTCs();
@@ -629,7 +629,6 @@
 
       ctx.clearRect(0, 0, w, h);
 
-      // Grid lines
       ctx.strokeStyle = "#1e2633";
       ctx.lineWidth = 1;
       for (let i = 0; i <= 4; i++) {
@@ -640,7 +639,6 @@
         ctx.stroke();
       }
 
-      // Line
       ctx.strokeStyle = "#3b82f6";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -736,16 +734,51 @@
 
     async function connectBluetooth() {
       if (!("bluetooth" in navigator)) {
-        logMsg("Web Bluetooth API غير مدعوم في هذا المتصفح. استخدم Chrome أو Edge.");
+        logMsg("Web Bluetooth غير مدعوم. افتح الموقع من متصفح Chrome على أندرويد.");
         return;
       }
+
       try {
+        logMsg("جاري البحث عن جهاز FleetX-OBD...");
         const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: ["0000ffe0-0000-1000-8000-00805f9b34fb"]
+          filters: [{ name: "FleetX-OBD" }],
+          optionalServices: [SERVICE_UUID]
         });
-        setConnectionState("connected", `متصل: ${device.name || "BLE Device"}`);
-        logMsg(`Bluetooth selected: ${device.name || device.id}`);
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        const characteristic = await service.getCharacteristic(CHAR_UUID);
+
+        await characteristic.startNotifications();
+        setConnectionState("connected", `متصل: ${device.name}`);
+        logMsg("تم الاتصال وبدء استقبال البيانات الحية...");
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        characteristic.addEventListener("characteristicvaluechanged", (event) => {
+          const chunk = decoder.decode(event.target.value);
+          buffer += chunk;
+
+          if (buffer.includes("\n")) {
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+            for (const line of lines) {
+              if (!line.trim()) continue;
+              try {
+                const data = JSON.parse(line.trim());
+                updateUI(data);
+              } catch {
+                logMsg(`RAW: ${line.trim()}`);
+              }
+            }
+          }
+        });
+
+        device.addEventListener("gattserverdisconnected", () => {
+          setConnectionState("off", "انقطع الاتصال");
+          logMsg("تم فصل البلوتوث عن الجهاز.");
+        });
       } catch (err) {
         logMsg(`Bluetooth error: ${err.message}`);
       }

@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FleetX | لوحة تشخيص الأعطال والبيانات الحية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #090b10;
+      --bg-card: #11151d;
+      --bg-card-hover: #171c26;
+      --border: #1e2633;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.25);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --font-ar: 'Cairo', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-ar);
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    .brand-text h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: all 0.3s ease;
+    }
+
+    .status-dot.connected {
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+    }
+
+    .status-dot.simulating {
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    button {
+      font-family: var(--font-ar);
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #2563eb;
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text-primary);
+      border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+      background: var(--bg-card-hover);
+      border-color: #334155;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.24);
+    }
+
+    .btn-sim.active {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    /* Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 2.1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      direction: ltr;
+      justify-content: flex-end;
+    }
+
+    .metric-unit {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      font-family: var(--font-ar);
+      font-weight: 600;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    /* Two Column Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .section-title h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 240px;
+      display: block;
+      background: #0c1017;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    /* DTC List */
+    .dtc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .dtc-item {
+      background: #0c1017;
+      border: 1px solid var(--border);
+      border-right: 4px solid var(--danger);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .dtc-item.warning {
+      border-right-color: var(--warning);
+    }
+
+    .dtc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .dtc-code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #fca5a5;
+      direction: ltr;
+    }
+
+    .dtc-item.warning .dtc-code {
+      color: #fcd34d;
+    }
+
+    .dtc-desc {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-secondary);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      font-size: 0.92rem;
+    }
+
+    /* Raw Console */
+    .console-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .console-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    textarea, .log-box {
+      width: 100%;
+      height: 150px;
+      background: #090c12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      padding: 12px;
+      direction: ltr;
+      text-align: left;
+      resize: vertical;
+    }
+
+    .log-box {
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    .helper-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .muted {
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>FleetX</h1>
+          <span>تشخيص الأعطال وقراءة بيانات السيارة الحيّة</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="status-badge">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">غير متصل</span>
+        </div>
+        <button class="btn-outline btn-sim" id="btnSim" onclick="toggleSimulation()">
+          وضع المحاكاة
+        </button>
+        <button class="btn-primary" onclick="connectBluetooth()">
+          اتصال Bluetooth
+        </button>
+        <button class="btn-outline" onclick="connectSerial()">
+          اتصال USB Serial
+        </button>
+      </div>
+    </header>
+
+    <!-- Metrics Grid -->
+    <section class="metrics-grid">
+      <div class="card">
+        <div class="metric-header">
+          <span>عدد لفات المحرك</span>
+          <span>RPM</span>
+        </div>
+        <div class="metric-value">
+          <span class="metric-unit">د/د</span>
+          <span id="valRpm">0</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="barRpm"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="metric-header">
+          <span>سرعة السيارة</span>
+          <span>Speed</span>
+        </div>
+        <div class="metric-value">
+          <span class="metric-unit">كم/س</span>
+          <span id="valSpeed">0</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="barSpeed"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="metric-header">
+          <span>حرارة سائل التبريد</span>
+          <span>Coolant Temp</span>
+        </div>
+        <div class="metric-value">
+          <span class="metric-unit">°C</span>
+          <span id="valTemp">0</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="barTemp"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="metric-header">
+          <span>جهد البطارية</span>
+          <span>Voltage</span>
+        </div>
+        <div class="metric-value">
+          <span class="metric-unit">V</span>
+          <span id="valVolt">0.0</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="barVolt"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chart & DTCs -->
+    <section class="main-grid">
+      <div class="card">
+        <div class="section-title">
+          <h2>المخطط الزمني المباشر (RPM)</h2>
+          <span class="muted">آخر 40 قراءة</span>
+        </div>
+        <canvas id="telemetryChart"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <h2>أكواد الأعطال (DTCs)</h2>
+          <button class="btn-danger" onclick="clearDTCs()">مسح الأعطال</button>
+        </div>
+        <div class="dtc-list" id="dtcList">
+          <div class="empty-state">لا توجد أعطال مسجلة حالياً</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Raw Data Tester & Log -->
+    <section class="card">
+      <div class="section-title">
+        <h2>وحدة اختبار البيانات الخام (JSON Packet)</h2>
+        <span class="muted">توافق مباشر مع مخرجات ESP32 / OBD-II</span>
+      </div>
+      <div class="console-grid">
+        <div>
+          <textarea id="rawInput">{"rpm": 2650, "speed": 78, "temp": 92, "volt": 13.8, "dtcs": ["P0300", "P0420"]}</textarea>
+          <div class="helper-row">
+            <span class="muted">يمكنك تعديل القيم وإرسالها لاختبار استجابة الواجهة.</span>
+            <button class="btn-primary" onclick="sendManualPacket()">تطبيق الحزمة</button>
+          </div>
+        </div>
+        <div>
+          <div class="log-box" id="logBox">[FleetX] Ready for connection or simulation...</div>
+          <div class="helper-row">
+            <span class="muted">سجل استقبال البيانات من الجهاز</span>
+            <button class="btn-outline" onclick="clearLogs()">مسح السجل</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DTC_DB = {
+      P0300: { desc: "احتراق غير منتظم في عدة أسطوانات (Random/Multiple Cylinder Misfire)", severity: "danger" },
+      P0420: { desc: "كفاءة علبة البيئة أقل من الحد الطبيعي (Catalyst System Efficiency Below Threshold)", severity: "warning" },
+      P0171: { desc: "خليط الوقود فقير في البنك 1 (System Too Lean Bank 1)", severity: "warning" },
+      P0115: { desc: "خلل في دائرة حساس حرارة المحرك (Engine Coolant Temp Circuit)", severity: "danger" },
+      P0562: { desc: "جهد النظام الكهربائي منخفض (System Voltage Low)", severity: "warning" }
+    };
+
+    let simInterval = null;
+    let rpmHistory = Array(40).fill(0);
+    let activeDTCs = [];
+
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const btnSim = document.getElementById("btnSim");
+    const logBox = document.getElementById("logBox");
+    const canvas = document.getElementById("telemetryChart");
+    const ctx = canvas.getContext("2d");
+
+    function logMsg(text) {
+      const time = new Date().toLocaleTimeString("en-GB", { hour12: false });
+      logBox.textContent = `[${time}] ${text}\n` + logBox.textContent.slice(0, 3000);
+    }
+
+    function clearLogs() {
+      logBox.textContent = "";
+    }
+
+    function setConnectionState(mode, label) {
+      statusDot.className = "status-dot";
+      if (mode === "connected") statusDot.classList.add("connected");
+      if (mode === "simulating") statusDot.classList.add("simulating");
+      statusText.textContent = label;
+    }
+
+    function updateUI(data) {
+      const rpm = Number(data.rpm) || 0;
+      const speed = Number(data.speed) || 0;
+      const temp = Number(data.temp) || 0;
+      const volt = Number(data.volt) || 0;
+
+      document.getElementById("valRpm").textContent = Math.round(rpm);
+      document.getElementById("valSpeed").textContent = Math.round(speed);
+      document.getElementById("valTemp").textContent = Math.round(temp);
+      document.getElementById("valVolt").textContent = volt.toFixed(1);
+
+      // Bars
+      const barRpm = document.getElementById("barRpm");
+      barRpm.style.width = `${Math.min(100, (rpm / 7000) * 100)}%`;
+      barRpm.style.backgroundColor = rpm > 5500 ? "var(--danger)" : rpm > 4000 ? "var(--warning)" : "var(--accent)";
+
+      document.getElementById("barSpeed").style.width = `${Math.min(100, (speed / 220) * 100)}%`;
+
+      const barTemp = document.getElementById("barTemp");
+      barTemp.style.width = `${Math.min(100, (temp / 130) * 100)}%`;
+      barTemp.style.backgroundColor = temp >= 102 ? "var(--danger)" : temp >= 95 ? "var(--warning)" : "var(--success)";
+
+      const barVolt = document.getElementById("barVolt");
+      barVolt.style.width = `${Math.min(100, (volt / 16) * 100)}%`;
+      barVolt.style.backgroundColor = volt < 12.0 || volt > 14.9 ? "var(--warning)" : "var(--success)";
+
+      // Chart
+      rpmHistory.push(rpm);
+      if (rpmHistory.length > 40) rpmHistory.shift();
+      drawChart();
+
+      // DTCs
+      if (Array.isArray(data.dtcs)) {
+        activeDTCs = data.dtcs;
+        renderDTCs();
+      }
+    }
+
+    function renderDTCs() {
+      const container = document.getElementById("dtcList");
+      if (!activeDTCs.length) {
+        container.innerHTML = `<div class="empty-state">لا توجد أعطال مسجلة حالياً</div>`;
+        return;
+      }
+
+      container.innerHTML = activeDTCs.map(code => {
+        const info = DTC_DB[code] || { desc: "كود عطل عام من كمبيوتر السيارة (OBD-II DTC)", severity: "danger" };
+        return `
+          <div class="dtc-item ${info.severity === "warning" ? "warning" : ""}">
+            <div class="dtc-top">
+              <span class="dtc-code">${code}</span>
+              <span class="muted">${info.severity === "warning" ? "تحذير" : "عطل حرج"}</span>
+            </div>
+            <div class="dtc-desc">${info.desc}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function clearDTCs() {
+      activeDTCs = [];
+      renderDTCs();
+      logMsg("Cleared active DTCs from dashboard.");
+    }
+
+    function drawChart() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width;
+      const h = rect.height;
+      const pad = 24;
+      const maxRpm = 7000;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = "#1e2633";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad + (i / 4) * (h - pad * 2);
+        ctx.beginPath();
+        ctx.moveTo(pad, y);
+        ctx.lineTo(w - pad, y);
+        ctx.stroke();
+      }
+
+      // Line
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      rpmHistory.forEach((val, idx) => {
+        const x = pad + (idx / (rpmHistory.length - 1)) * (w - pad * 2);
+        const y = h - pad - (Math.min(maxRpm, val) / maxRpm) * (h - pad * 2);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function toggleSimulation() {
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        btnSim.classList.remove("active");
+        btnSim.textContent = "وضع المحاكاة";
+        setConnectionState("off", "غير متصل");
+        logMsg("Simulation stopped.");
+        return;
+      }
+
+      btnSim.classList.add("active");
+      btnSim.textContent = "إيقاف المحاكاة";
+      setConnectionState("simulating", "وضع المحاكاة يعمل");
+      logMsg("Simulation started.");
+
+      let step = 0;
+      simInterval = setInterval(() => {
+        step += 0.25;
+        const rpm = 1400 + Math.abs(Math.sin(step)) * 3400 + Math.random() * 250;
+        const speed = Math.max(0, (rpm - 800) / 38);
+        const temp = 88 + Math.sin(step / 4) * 8;
+        const volt = 13.4 + Math.random() * 0.6;
+        updateUI({
+          rpm,
+          speed,
+          temp,
+          volt,
+          dtcs: step > 6 ? ["P0300", "P0420"] : ["P0420"]
+        });
+      }, 650);
+    }
+
+    function sendManualPacket() {
+      try {
+        const parsed = JSON.parse(document.getElementById("rawInput").value);
+        updateUI(parsed);
+        logMsg(`Manual packet applied: ${JSON.stringify(parsed)}`);
+      } catch (err) {
+        logMsg(`JSON Error: ${err.message}`);
+      }
+    }
+
+    async function connectSerial() {
+      if (!("serial" in navigator)) {
+        logMsg("Web Serial API غير مدعوم في هذا المتصفح. استخدم Chrome أو Edge.");
+        return;
+      }
+      try {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        setConnectionState("connected", "متصل عبر USB Serial");
+        logMsg("Connected to USB Serial device at 115200 baud.");
+
+        const textDecoder = new TextDecoderStream();
+        port.readable.pipeTo(textDecoder.writable);
+        const reader = textDecoder.readable.getReader();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            try {
+              const data = JSON.parse(line.trim());
+              updateUI(data);
+              logMsg(`RX: ${line.trim()}`);
+            } catch {
+              logMsg(`RAW: ${line.trim()}`);
+            }
+          }
+        }
+      } catch (err) {
+        logMsg(`Serial error: ${err.message}`);
+      }
+    }
+
+    async function connectBluetooth() {
+      if (!("bluetooth" in navigator)) {
+        logMsg("Web Bluetooth API غير مدعوم في هذا المتصفح. استخدم Chrome أو Edge.");
+        return;
+      }
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: ["0000ffe0-0000-1000-8000-00805f9b34fb"]
+        });
+        setConnectionState("connected", `متصل: ${device.name || "BLE Device"}`);
+        logMsg(`Bluetooth selected: ${device.name || device.id}`);
+      } catch (err) {
+        logMsg(`Bluetooth error: ${err.message}`);
+      }
+    }
+
+    window.addEventListener("resize", drawChart);
+    drawChart();
+  </script>
+</body>
+</html>
